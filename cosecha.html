@@ -1766,7 +1766,7 @@ function exportarPDF(){
   });
   const MESES_ES_C=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
   const mesActualISO=hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0');
-  const MIN_G=3,MIN_H=1,MIN_J=1;
+  const MIN_G=1,MIN_H=1,MIN_J=1;
   const MIN_POR_TIPO={guineensis:MIN_G,hibrido:MIN_H,joven:MIN_J};
   const avgC=arr=>arr&&arr.length>0?Math.round(arr.reduce((s,v)=>s+v,0)/arr.length*10)/10:null;
   const todosAniosC=[...new Set(Object.keys(ciclosPorMes).map(k=>k.split('-')[0]))].sort();
@@ -2132,27 +2132,49 @@ function exportarPDF(){
         // Líneas por finca
         fincasConDatos.forEach((f,fi)=>{
           const stroke=FINCA_STROKES[f]||'#334155';
+          // Promedio histórico de la finca (fallback para meses sin datos)
+          const todosGapsF=meses.flatMap(k=>{const d=ciclosPorMes[k];return(d&&d[f])?d[f][tipo]:[];});
+          const promedioHistF=avgC(todosGapsF);
           const pts=meses.map((k,i)=>{
             const d=ciclosPorMes[k];const arr=(d&&d[f])?d[f][tipo]:[];
-            if(arr.length<min)return null;
+            if(arr.length<min) return promedioHistF!=null?{x:xPos(i),y:yPos(promedioHistF),fallback:true}:null;
             return{x:xPos(i),y:yPos(avgC(arr))};
           });
+          // Línea sólida solo entre puntos reales
           ctx.strokeStyle=stroke; ctx.lineWidth=2.2;
           ctx.lineJoin='round'; ctx.lineCap='round';
           let prevPt=null;
           pts.forEach(p=>{
-            if(!p)return;
+            if(!p||p.fallback)return;
             if(!prevPt){ctx.beginPath();ctx.moveTo(p.x,p.y);}
             else ctx.lineTo(p.x,p.y);
             prevPt=p;
           });
           if(prevPt)ctx.stroke();
-          // Puntos
+          // Línea punteada para puntos fallback (promedio histórico)
+          ctx.strokeStyle='#94a3b8'; ctx.lineWidth=1.2; ctx.setLineDash([3,4]);
+          let prevFb=null;
           pts.forEach(p=>{
             if(!p)return;
+            if(!prevFb){ctx.beginPath();ctx.moveTo(p.x,p.y);}
+            else ctx.lineTo(p.x,p.y);
+            prevFb=p;
+          });
+          if(prevFb)ctx.stroke();
+          ctx.setLineDash([]);
+          // Puntos reales
+          pts.forEach(p=>{
+            if(!p||p.fallback)return;
             ctx.beginPath();ctx.arc(p.x,p.y,3.5,0,Math.PI*2);
             ctx.fillStyle=stroke;ctx.fill();
             ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();
+          });
+          // Puntos fallback (círculo hueco gris = promedio histórico)
+          pts.forEach(p=>{
+            if(!p||!p.fallback)return;
+            ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);
+            ctx.fillStyle='#f1f5f9';ctx.fill();
+            ctx.strokeStyle='#94a3b8';ctx.lineWidth=1.2;ctx.stroke();
           });
         });
 
