@@ -2054,10 +2054,21 @@ function exportarPDF(){
         ctx.font='bold 13px Arial';
         ctx.fillText(titulo,14,20);
         ctx.font='9px Arial';
-        ctx.fillStyle=txtHdr;
         ctx.globalAlpha=0.8;
         ctx.fillText('Dias promedio entre cosechas  ·  Solo meses cerrados',14,26);
         ctx.globalAlpha=1;
+        // Badge MES CERRADO en el encabezado
+        if(mesCerradoV!=null){
+          const badge=mesCerradoV+'d  '+mesCerradoNom;
+          const bw=ctx.measureText(badge).width+32;
+          const bx=CW-bw-10, by=5, bh=20;
+          ctx.fillStyle='rgba(255,255,255,0.22)'; roundRect(ctx,bx,by,bw,bh,4);
+          ctx.fillStyle='#fff'; ctx.font='bold 8px Arial'; ctx.textAlign='left';
+          ctx.fillText('MES CER.',bx+8,by+8);
+          ctx.font='bold 11px Arial'; ctx.fillText(mesCerradoV+'d',bx+8,by+18);
+          ctx.font='8px Arial'; ctx.fillText(mesCerradoNom,bx+8+ctx.measureText(mesCerradoV+'d').width+6,by+18);
+          ctx.textAlign='left';
+        }
 
         // ── KPI row ──
         const kpiY=32;
@@ -2069,10 +2080,8 @@ function exportarPDF(){
           tendencia!=null?{v:(tendencia>0?'+':'')+tendencia+'d',l:'TENDENCIA A/A',sub:tendLabel,bg:tendencia>0?'#fef2f2':'#f0fdf4',bd:tendencia>0?'#dc2626':'#16a34a',txt:tendencia>0?'#b91c1c':'#15803d'}
                         :{v:'—',l:'TENDENCIA A/A',sub:'1 año de datos',bg:'#f9fafb',bd:'#d1d5db',txt:'#9ca3af'},
           {v:totalC+'',l:'CICLOS MEDIDOS',sub:meses.length+' meses',bg:'#f8fafc',bd:'#94a3b8',txt:'#475569'},
-          mesCerradoV!=null?{v:mesCerradoV+'d',l:'MES CERRADO',sub:mesCerradoNom,bg:'#fdf4ff',bd:'#9333ea',txt:'#7e22ce'}
-                           :{v:'—',l:'MES CERRADO',sub:'sin datos',bg:'#f9fafb',bd:'#d1d5db',txt:'#9ca3af'},
         ];
-        const kpiW=(CW-16)/5, kpiH=CH_KPI-6;
+        const kpiW=(CW-16)/4, kpiH=CH_KPI-6;
         kpis.forEach((k,i)=>{
           const kx=8+i*(kpiW+2), ky=kpiY;
           ctx.fillStyle=k.bg; roundRect(ctx,kx,ky,kpiW,kpiH,5);
@@ -2157,8 +2166,8 @@ function exportarPDF(){
             prevPt=p;
           });
           if(prevPt)ctx.stroke();
-          // Línea punteada para puntos fallback (promedio histórico)
-          ctx.strokeStyle='#94a3b8'; ctx.lineWidth=1.2; ctx.setLineDash([3,4]);
+          // Línea punteada color-finca para puntos fallback (promedio histórico)
+          ctx.strokeStyle=stroke; ctx.lineWidth=1.4; ctx.setLineDash([3,5]); ctx.globalAlpha=0.5;
           let prevFb=null;
           pts.forEach(p=>{
             if(!p)return;
@@ -2167,7 +2176,7 @@ function exportarPDF(){
             prevFb=p;
           });
           if(prevFb)ctx.stroke();
-          ctx.setLineDash([]);
+          ctx.setLineDash([]); ctx.globalAlpha=1;
           // Puntos reales
           pts.forEach(p=>{
             if(!p||p.fallback)return;
