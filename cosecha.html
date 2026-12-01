@@ -2650,24 +2650,48 @@ function exportarPDF(){
         ctx.fillStyle='#15803d';ctx.font='bold 8.5px Arial';ctx.textAlign='left';
         ctx.fillText('Objetivo ('+objetivo+'d)',legX+26,legY+11);
 
-        // ── Chip mes cerrado (encima de todo) ──
-        if(mesCerradoISO && mesCerradoV!=null){
+        // ── Chips mes cerrado por finca (encima de todo) ──
+        if(mesCerradoISO){
           const mcIdx=meses.indexOf(mesCerradoISO);
           if(mcIdx>=0){
             const mcX=xPos(mcIdx);
             const mcNom=MESES_ES_C[+mesCerradoISO.slice(5)-1];
-            ctx.strokeStyle='#9333ea'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]); ctx.globalAlpha=0.75;
+            // Línea vertical gris suave
+            ctx.strokeStyle='#94a3b8'; ctx.lineWidth=1.2; ctx.setLineDash([4,3]); ctx.globalAlpha=0.5;
             ctx.beginPath(); ctx.moveTo(mcX,pT); ctx.lineTo(mcX,pB); ctx.stroke();
             ctx.setLineDash([]); ctx.globalAlpha=1;
-            const chipTxt=mcNom+': '+mesCerradoV+'d';
-            ctx.font='bold 10px Arial';
-            const chipW=ctx.measureText(chipTxt).width+16;
-            const chipX=Math.max(pL,Math.min(mcX-chipW/2,pL+gW-chipW));
-            const chipY=pT+4;
-            ctx.fillStyle='rgba(255,255,255,0.9)'; roundRect(ctx,chipX-1,chipY-1,chipW+2,17,4);
-            ctx.fillStyle='#9333ea'; roundRect(ctx,chipX,chipY,chipW,15,3);
-            ctx.fillStyle='#fff'; ctx.textAlign='left'; ctx.font='bold 10px Arial';
-            ctx.fillText(chipTxt,chipX+8,chipY+11);
+            // Un chip por finca, apilados verticalmente a la derecha
+            ctx.font='bold 9px Arial';
+            const chipH=14, chipGap=3;
+            const totalChips=fincasConDatos.length;
+            const startY=pT+4;
+            fincasConDatos.forEach((f,fi)=>{
+              const stroke=FINCA_STROKES[f]||'#334155';
+              // Valor real del mes cerrado para esta finca
+              const d=ciclosPorMes[mesCerradoISO];
+              const arr=(d&&d[f])?d[f][tipo]:[];
+              const val=arr.length>=min?avgC(arr):null;
+              // Si no hay dato real, buscar promedio histórico de la finca
+              const todosGF=meses.flatMap(k=>{const dd=ciclosPorMes[k];return(dd&&dd[f])?dd[f][tipo]:[];});
+              const histVal=avgC(todosGF);
+              const displayVal=val!=null?val:histVal;
+              if(displayVal==null)return;
+              const isHist=val==null;
+              const fNom=f.replace('FINCA ','F');
+              const chipTxt=mcNom+' '+fNom+': '+displayVal+'d'+(isHist?' ~':'');
+              const chipW=ctx.measureText(chipTxt).width+14;
+              const chipX=Math.max(pL,Math.min(mcX-chipW/2,pL+gW-chipW));
+              const chipY=startY+fi*(chipH+chipGap);
+              // Fondo blanco
+              ctx.fillStyle='rgba(255,255,255,0.92)';
+              roundRect(ctx,chipX-1,chipY-1,chipW+2,chipH+2,3);
+              // Fondo color finca
+              ctx.globalAlpha=isHist?0.6:1;
+              ctx.fillStyle=stroke; roundRect(ctx,chipX,chipY,chipW,chipH,3);
+              ctx.globalAlpha=1;
+              ctx.fillStyle='#fff'; ctx.textAlign='left';
+              ctx.fillText(chipTxt,chipX+7,chipY+10);
+            });
             ctx.textAlign='left';
           }
         }
