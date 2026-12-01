@@ -2031,7 +2031,7 @@ function exportarPDF(){
   });
   const MESES_ES_C=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
   const mesActualISO=hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0');
-  const MIN_G=3,MIN_H=1,MIN_J=1;
+  const MIN_G=1,MIN_H=1,MIN_J=1;
   const MIN_POR_TIPO={guineensis:MIN_G,hibrido:MIN_H,joven:MIN_J};
   const avgC=arr=>arr&&arr.length>0?Math.round(arr.reduce((s,v)=>s+v,0)/arr.length*10)/10:null;
   const todosAniosC=[...new Set(Object.keys(ciclosPorMes).map(k=>k.split('-')[0]))].sort();
@@ -2440,6 +2440,9 @@ function exportarPDF(){
           const vA=avgC(meses.filter(k=>k.startsWith(yA)).map(k=>promGen(k)).filter(v=>v!=null));
           if(vU!=null&&vA!=null){tendencia=+(vU-vA).toFixed(1);tendLabel=yA+' → '+yU;}
         }
+        // Último mes cerrado
+        const mesCerradoISO=meses.length?meses[meses.length-1]:null;
+        const mesCerradoV=mesCerradoISO?promGen(mesCerradoISO):null;
 
         // Dimensiones canvas (SCALE=2 → doble resolución → JPEG nítido en PDF)
         const CW=756,CH_KPI=90,CH_CHART=190,CH_LEG=28,CH_TOTAL=CH_KPI+CH_CHART+CH_LEG;
@@ -2554,22 +2557,42 @@ function exportarPDF(){
         const ptsPorFinca=[];
         fincasConDatos.forEach((f)=>{
           const stroke=FINCA_STROKES[f]||'#334155';
+          // Promedio histórico como referencia para meses sin datos
+          const todosGapsF=meses.flatMap(k=>{const d=ciclosPorMes[k];return(d&&d[f])?d[f][tipo]:[];});
+          const promedioHistF=avgC(todosGapsF);
           const pts=meses.map((k,i)=>{
             const d=ciclosPorMes[k];const arr=(d&&d[f])?d[f][tipo]:[];
-            if(arr.length<min)return null;
+            if(arr.length<min)return promedioHistF!=null?{x:xPos(i),y:yPos(promedioHistF),v:promedioHistF,fallback:true}:null;
             const v=avgC(arr);return{x:xPos(i),y:yPos(v),v};
           });
           ptsPorFinca.push({stroke,pts});
           ctx.save();
           ctx.strokeStyle=stroke; ctx.lineWidth=2.2;
           ctx.lineJoin='round'; ctx.lineCap='round';
-          // Conectar todos los puntos con datos, sin importar gaps de meses sin datos
-          const validos=pts.map((p,i)=>p?{...p,i}:null).filter(Boolean);
-          if(validos.length>=2){
-            ctx.beginPath();
-            ctx.moveTo(validos[0].x,validos[0].y);
-            validos.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));
-            ctx.stroke();
+          // Línea sólida solo entre puntos reales
+          let prevPt=null;
+          pts.forEach(p=>{
+            if(!p||p.fallback)return;
+            if(!prevPt){ctx.beginPath();ctx.moveTo(p.x,p.y);}
+            else ctx.lineTo(p.x,p.y);
+            prevPt=p;
+          });
+          if(prevPt)ctx.stroke();
+          // Línea punteada desde el último punto real hacia los fallback al final
+          const lastRealIdx=pts.reduce((acc,p,i)=>(!p||p.fallback)?acc:i,-1);
+          if(lastRealIdx>=0){
+            const tail=pts.slice(lastRealIdx);
+            if(tail.some(p=>p&&p.fallback)){
+              ctx.strokeStyle=stroke; ctx.lineWidth=2; ctx.setLineDash([5,4]); ctx.globalAlpha=0.65;
+              let started=false;
+              tail.forEach(p=>{
+                if(!p)return;
+                if(!started){ctx.beginPath();ctx.moveTo(p.x,p.y);started=true;}
+                else ctx.lineTo(p.x,p.y);
+              });
+              if(started)ctx.stroke();
+              ctx.setLineDash([]); ctx.globalAlpha=1;
+            }
           }
           ctx.restore();
         });
@@ -2579,9 +2602,16 @@ function exportarPDF(){
           pts.forEach(p=>{
             if(!p)return;
             ctx.save();
-            ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);
-            ctx.fillStyle=stroke;ctx.fill();
-            ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+            if(p.fallback){
+              // Círculo hueco = punto de referencia histórica
+              ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);
+              ctx.fillStyle='#fff';ctx.fill();
+              ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();
+            } else {
+              ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);
+              ctx.fillStyle=stroke;ctx.fill();
+              ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+            }
             ctx.restore();
           });
         });
@@ -2619,6 +2649,28 @@ function exportarPDF(){
         ctx.setLineDash([]);
         ctx.fillStyle='#15803d';ctx.font='bold 8.5px Arial';ctx.textAlign='left';
         ctx.fillText('Objetivo ('+objetivo+'d)',legX+26,legY+11);
+
+        // ── Chip mes cerrado (encima de todo) ──
+        if(mesCerradoISO && mesCerradoV!=null){
+          const mcIdx=meses.indexOf(mesCerradoISO);
+          if(mcIdx>=0){
+            const mcX=xPos(mcIdx);
+            const mcNom=MESES_ES_C[+mesCerradoISO.slice(5)-1];
+            ctx.strokeStyle='#9333ea'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]); ctx.globalAlpha=0.75;
+            ctx.beginPath(); ctx.moveTo(mcX,pT); ctx.lineTo(mcX,pB); ctx.stroke();
+            ctx.setLineDash([]); ctx.globalAlpha=1;
+            const chipTxt=mcNom+': '+mesCerradoV+'d';
+            ctx.font='bold 10px Arial';
+            const chipW=ctx.measureText(chipTxt).width+16;
+            const chipX=Math.max(pL,Math.min(mcX-chipW/2,pL+gW-chipW));
+            const chipY=pT+4;
+            ctx.fillStyle='rgba(255,255,255,0.9)'; roundRect(ctx,chipX-1,chipY-1,chipW+2,17,4);
+            ctx.fillStyle='#9333ea'; roundRect(ctx,chipX,chipY,chipW,15,3);
+            ctx.fillStyle='#fff'; ctx.textAlign='left'; ctx.font='bold 10px Arial';
+            ctx.fillText(chipTxt,chipX+8,chipY+11);
+            ctx.textAlign='left';
+          }
+        }
 
         return{dataURL:c.toDataURL('image/jpeg',0.96),w:CW,h:CH_TOTAL};
       };
