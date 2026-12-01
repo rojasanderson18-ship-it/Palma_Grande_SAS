@@ -2035,6 +2035,10 @@ function exportarPDF(){
           const vA=avgC(meses.filter(k=>k.startsWith(yA)).map(k=>promGen(k)).filter(v=>v!=null));
           if(vU!=null&&vA!=null){tendencia=+(vU-vA).toFixed(1);tendLabel=yA+' → '+yU;}
         }
+        // Último mes cerrado (mes anterior al actual)
+        const mesCerradoISO=meses.length?meses[meses.length-1]:null;
+        const mesCerradoV=mesCerradoISO?promGen(mesCerradoISO):null;
+        const mesCerradoNom=mesCerradoISO?MESES_ES_C[+mesCerradoISO.slice(5)-1]+' '+mesCerradoISO.slice(0,4):null;
 
         // Dimensiones canvas
         const CW=756,CH_KPI=80,CH_CHART=190,CH_LEG=24,CH_TOTAL=CH_KPI+CH_CHART+CH_LEG;
@@ -2065,8 +2069,10 @@ function exportarPDF(){
           tendencia!=null?{v:(tendencia>0?'+':'')+tendencia+'d',l:'TENDENCIA A/A',sub:tendLabel,bg:tendencia>0?'#fef2f2':'#f0fdf4',bd:tendencia>0?'#dc2626':'#16a34a',txt:tendencia>0?'#b91c1c':'#15803d'}
                         :{v:'—',l:'TENDENCIA A/A',sub:'1 año de datos',bg:'#f9fafb',bd:'#d1d5db',txt:'#9ca3af'},
           {v:totalC+'',l:'CICLOS MEDIDOS',sub:meses.length+' meses',bg:'#f8fafc',bd:'#94a3b8',txt:'#475569'},
+          mesCerradoV!=null?{v:mesCerradoV+'d',l:'MES CERRADO',sub:mesCerradoNom,bg:'#fdf4ff',bd:'#9333ea',txt:'#7e22ce'}
+                           :{v:'—',l:'MES CERRADO',sub:'sin datos',bg:'#f9fafb',bd:'#d1d5db',txt:'#9ca3af'},
         ];
-        const kpiW=(CW-16)/4, kpiH=CH_KPI-6;
+        const kpiW=(CW-16)/5, kpiH=CH_KPI-6;
         kpis.forEach((k,i)=>{
           const kx=8+i*(kpiW+2), ky=kpiY;
           ctx.fillStyle=k.bg; roundRect(ctx,kx,ky,kpiW,kpiH,5);
