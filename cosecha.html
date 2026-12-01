@@ -1474,19 +1474,34 @@ function calcularDashboard(){
     }
   });
 
+  // Trend data (últimas 5 semanas)
+  const trendLabels=[], trendVerde=[], trendRojo=[];
+  for(let w=4;w>=0;w--){
+    const fd=new Date(hoy); fd.setDate(fd.getDate()-w*7);
+    let sv=0,sr=0;
+    LOTES.forEach(l=>{
+      const cs=getCellState(l.finca+'_'+l.lote,l.tipo,fd);
+      if(cs.tipo==='verde'||cs.tipo==='cosechando')sv++;
+      else if(cs.tipo==='rojo')sr++;
+    });
+    trendLabels.push('Sem '+semanaNum(fd));
+    trendVerde.push(sv); trendRojo.push(sr);
+  }
+  const totalLotes=LOTES.length;
+
   // Charts
   if(!chartsInit){
     chartsInit=true;
     chartTrend = new Chart(document.getElementById('chart-trend'),{
       type:'line',
       data:{
-        labels:['Sem 19','Sem 20','Sem 21','Sem 22','Sem 23'],
+        labels:trendLabels,
         datasets:[
-          {label:'En ciclo',data:[28,30,33,29,31],borderColor:'#16a34a',backgroundColor:'rgba(22,163,74,.1)',fill:true,tension:.4,pointRadius:3,borderWidth:2},
-          {label:'Incumplimiento',data:[14,12,10,13,11],borderColor:'#dc2626',backgroundColor:'rgba(220,38,38,.08)',fill:true,tension:.4,pointRadius:3,borderWidth:2}
+          {label:'En ciclo',data:trendVerde,borderColor:'#16a34a',backgroundColor:'rgba(22,163,74,.1)',fill:true,tension:.4,pointRadius:3,borderWidth:2},
+          {label:'Incumplimiento',data:trendRojo,borderColor:'#dc2626',backgroundColor:'rgba(220,38,38,.08)',fill:true,tension:.4,pointRadius:3,borderWidth:2}
         ]
       },
-      options:{responsive:true,maintainAspectRatio:true,aspectRatio:2.5,plugins:{legend:{labels:{font:{size:10},boxWidth:10}}},scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10}},min:0,max:45}}}
+      options:{responsive:true,maintainAspectRatio:true,aspectRatio:2.5,plugins:{legend:{labels:{font:{size:10},boxWidth:10}}},scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10}},min:0,max:totalLotes}}}
     });
     chartFinca = new Chart(document.getElementById('chart-finca'),{
       type:'bar',
@@ -1501,6 +1516,10 @@ function calcularDashboard(){
       options:{responsive:true,maintainAspectRatio:true,aspectRatio:2.5,plugins:{legend:{labels:{font:{size:10},boxWidth:10}}},scales:{x:{stacked:true,ticks:{font:{size:10}}},y:{stacked:true,ticks:{font:{size:10}}}}}
     });
   } else {
+    chartTrend.data.labels = trendLabels;
+    chartTrend.data.datasets[0].data = trendVerde;
+    chartTrend.data.datasets[1].data = trendRojo;
+    chartTrend.update();
     chartFinca.data.datasets[0].data = fincas.map(f=>fincaStats[f].verde);
     chartFinca.data.datasets[1].data = fincas.map(f=>fincaStats[f].azul);
     chartFinca.data.datasets[2].data = fincas.map(f=>fincaStats[f].rojo);
@@ -2120,17 +2139,14 @@ function exportarPDF(){
           });
           ctx.strokeStyle=stroke; ctx.lineWidth=2.2;
           ctx.lineJoin='round'; ctx.lineCap='round';
-          let lastIdx=-1;
-          pts.forEach((p,i)=>{
-            if(!p){
-              if(lastIdx>=0)ctx.stroke();
-              lastIdx=-1; return;
-            }
-            if(lastIdx<0||i-lastIdx>2){ctx.beginPath();ctx.moveTo(p.x,p.y);}
+          let prevPt=null;
+          pts.forEach(p=>{
+            if(!p)return;
+            if(!prevPt){ctx.beginPath();ctx.moveTo(p.x,p.y);}
             else ctx.lineTo(p.x,p.y);
-            lastIdx=i;
+            prevPt=p;
           });
-          if(lastIdx>=0)ctx.stroke();
+          if(prevPt)ctx.stroke();
           // Puntos
           pts.forEach(p=>{
             if(!p)return;
