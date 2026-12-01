@@ -2177,17 +2177,24 @@ function exportarPDF(){
             prevPt=p;
           });
           if(prevPt)ctx.stroke();
-          // Línea punteada color-finca para puntos fallback (promedio histórico)
-          ctx.strokeStyle=stroke; ctx.lineWidth=2; ctx.setLineDash([4,4]); ctx.globalAlpha=0.6;
-          let prevFb=null;
-          pts.forEach(p=>{
-            if(!p)return;
-            if(!prevFb){ctx.beginPath();ctx.moveTo(p.x,p.y);}
-            else ctx.lineTo(p.x,p.y);
-            prevFb=p;
-          });
-          if(prevFb)ctx.stroke();
-          ctx.setLineDash([]); ctx.globalAlpha=1;
+          // Línea punteada SOLO desde el último punto real hacia los fallback al final
+          const lastRealIdx=pts.reduce((acc,p,i)=>(!p||p.fallback)?acc:i,-1);
+          if(lastRealIdx>=0){
+            const tail=pts.slice(lastRealIdx);
+            const hasFallbackInTail=tail.some(p=>p&&p.fallback);
+            if(hasFallbackInTail){
+              ctx.strokeStyle=stroke; ctx.lineWidth=2; ctx.setLineDash([5,4]); ctx.globalAlpha=0.65;
+              ctx.lineJoin='round'; ctx.lineCap='round';
+              let started=false;
+              tail.forEach(p=>{
+                if(!p)return;
+                if(!started){ctx.beginPath();ctx.moveTo(p.x,p.y);started=true;}
+                else ctx.lineTo(p.x,p.y);
+              });
+              if(started)ctx.stroke();
+              ctx.setLineDash([]); ctx.globalAlpha=1;
+            }
+          }
           // Puntos reales
           pts.forEach(p=>{
             if(!p||p.fallback)return;
@@ -2195,12 +2202,12 @@ function exportarPDF(){
             ctx.fillStyle=stroke;ctx.fill();
             ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();
           });
-          // Puntos fallback (círculo hueco gris = promedio histórico)
+          // Puntos fallback (círculo hueco con color de la finca)
           pts.forEach(p=>{
             if(!p||!p.fallback)return;
-            ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);
-            ctx.fillStyle='#f1f5f9';ctx.fill();
-            ctx.strokeStyle='#94a3b8';ctx.lineWidth=1.2;ctx.stroke();
+            ctx.beginPath();ctx.arc(p.x,p.y,3.5,0,Math.PI*2);
+            ctx.fillStyle='#fff';ctx.fill();
+            ctx.strokeStyle=stroke;ctx.lineWidth=1.8;ctx.stroke();
           });
         });
 
