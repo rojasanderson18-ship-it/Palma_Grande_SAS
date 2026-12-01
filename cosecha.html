@@ -2132,29 +2132,6 @@ function exportarPDF(){
         ctx.fillStyle='#15803d'; ctx.font='bold 8px Arial'; ctx.textAlign='left';
         ctx.fillText('OBJ '+objetivo+'d',pL+gW+5,yObj+2);
 
-        // ── Etiqueta mes cerrado (línea vertical + chip) ──
-        if(mesCerradoISO && mesCerradoV!=null){
-          const mcIdx=meses.indexOf(mesCerradoISO);
-          if(mcIdx>=0){
-            const mcX=xPos(mcIdx);
-            const mcNom=MESES_ES_C[+mesCerradoISO.slice(5)-1];
-            // Línea vertical morada
-            ctx.strokeStyle='#9333ea'; ctx.lineWidth=1.2; ctx.setLineDash([4,3]); ctx.globalAlpha=0.6;
-            ctx.beginPath(); ctx.moveTo(mcX,pT); ctx.lineTo(mcX,pB); ctx.stroke();
-            ctx.setLineDash([]); ctx.globalAlpha=1;
-            // Chip flotante sobre la gráfica
-            const chipTxt=mcNom+': '+mesCerradoV+'d';
-            ctx.font='bold 8px Arial';
-            const chipW=ctx.measureText(chipTxt).width+14;
-            const chipX=Math.min(mcX-chipW/2, pL+gW-chipW);
-            const chipY=pT+2;
-            ctx.fillStyle='#9333ea'; roundRect(ctx,chipX,chipY,chipW,13,3);
-            ctx.fillStyle='#fff'; ctx.textAlign='left';
-            ctx.fillText(chipTxt,chipX+7,chipY+9);
-            ctx.textAlign='left';
-          }
-        }
-
         // Líneas por finca
         fincasConDatos.forEach((f,fi)=>{
           const stroke=FINCA_STROKES[f]||'#334155';
@@ -2230,6 +2207,33 @@ function exportarPDF(){
         ctx.setLineDash([]);
         ctx.fillStyle='#6b7280';ctx.font='8.5px Arial';ctx.textAlign='left';
         ctx.fillText('Objetivo ('+objetivo+'d)',legX+22,legY+11);
+
+        // ── Etiqueta mes cerrado (encima de todo: línea vertical + chip) ──
+        if(mesCerradoISO && mesCerradoV!=null){
+          const mcIdx=meses.indexOf(mesCerradoISO);
+          if(mcIdx>=0){
+            const mcX=xPos(mcIdx);
+            const mcNom=MESES_ES_C[+mesCerradoISO.slice(5)-1];
+            // Línea vertical morada
+            ctx.strokeStyle='#9333ea'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]); ctx.globalAlpha=0.75;
+            ctx.beginPath(); ctx.moveTo(mcX,pT); ctx.lineTo(mcX,pB); ctx.stroke();
+            ctx.setLineDash([]); ctx.globalAlpha=1;
+            // Chip flotante en la parte superior de la gráfica
+            const chipTxt=mcNom+': '+mesCerradoV+'d';
+            ctx.font='bold 10px Arial';
+            const chipW=ctx.measureText(chipTxt).width+16;
+            const chipX=Math.max(pL, Math.min(mcX-chipW/2, pL+gW-chipW));
+            const chipY=pT+4;
+            // Fondo blanco para contraste
+            ctx.fillStyle='rgba(255,255,255,0.9)';
+            roundRect(ctx,chipX-1,chipY-1,chipW+2,17,4);
+            // Chip morado
+            ctx.fillStyle='#9333ea'; roundRect(ctx,chipX,chipY,chipW,15,3);
+            ctx.fillStyle='#fff'; ctx.textAlign='left'; ctx.font='bold 10px Arial';
+            ctx.fillText(chipTxt,chipX+8,chipY+11);
+            ctx.textAlign='left';
+          }
+        }
 
         return{dataURL:c.toDataURL('image/jpeg',0.95),w:CW,h:CH_TOTAL};
       };
